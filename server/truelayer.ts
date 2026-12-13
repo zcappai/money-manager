@@ -125,6 +125,7 @@ const requestTokens = async (form: Record<string, string>) => {
 };
 
 const saveTokens = (provider: BankProvider, tokens: TokenResponse) => {
+	clearCache(provider);
 	setEnvValue(tokenKey(provider, "ACCESS"), tokens.access_token);
 	if (tokens.refresh_token) {
 		setEnvValue(tokenKey(provider, "REFRESH"), tokens.refresh_token);
@@ -173,14 +174,43 @@ const refreshTokens = (provider: BankProvider) => {
 	return refresh;
 };
 
-const dataGet = async <T>(
+/** Who is asking and how fresh the data must be. */
+export type FetchOptions = {
+	/** The user's public IP, sent as X-PSU-IP. */
+	psuIp?: string;
+	/** Set by the Refresh buttons: skip the cache unless it's under a minute old. */
+	fresh?: boolean;
+};
+
+// Banks limit how often each account can be read, and every page load reads
+// several endpoints per bank (twice in development, where React runs effects
+// twice). Reusing recent answers keeps reloads from tripping those limits.
+const CACHE_TTL_MS = 5 * 60_000;
+const FRESH_TTL_MS = 60_000;
+type CacheEntry = { at: number } & ({ results: Array<unknown> } | { error: unknown });
+const cache = new Map<string, CacheEntry>();
+
+/** Answers that won't change on retry, e.g. a bank that has no cards endpoint. */
+const isLastingError = (error: unknown) => {
+	const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+	return status === 501 || (status !== undefined && status >= 400 && status < 500 && status !== 401 && status !== 429);
+};
+const inFlight = new Map<string, Promise<Array<unknown>>>();
+
+const cacheKey = (provider: BankProvider, path: string, params?: Record<string, string>) =>
+	`${provider.key} ${path} ${params ? new URLSearchParams(params).toString() : ""}`;
+
+const clearCache = (provider: BankProvider) => {
+	const prefix = `${provider.key} `;
+	cache.forEach((_, key) => key.startsWith(prefix) && cache.delete(key));
+};
+
+const fetchResults = async <T>(
 	provider: BankProvider,
 	path: string,
 	psuIp: string | undefined,
 	params?: Record<string, string>
 ): Promise<Array<T>> => {
-	if (!isConnected(provider)) throw new ReauthRequiredError(provider);
-
 	const request = () =>
 		axios.get<{ results: Array<T> }>(
 			`${process.env.TRUELAYER_API_URL}/data/v1${path}`,
@@ -206,10 +236,55 @@ const dataGet = async <T>(
 	}
 };
 
-export const getConnectionStatus = async (provider: BankProvider, psuIp?: string) => {
+const dataGet = async <T>(
+	provider: BankProvider,
+	path: string,
+	{ psuIp, fresh }: FetchOptions,
+	params?: Record<string, string>
+): Promise<Array<T>> => {
+	if (!isConnected(provider)) throw new ReauthRequiredError(provider);
+
+	const key = cacheKey(provider, path, params);
+	const cached = cache.get(key);
+	if (cached && Date.now() - cached.at < (fresh ? FRESH_TTL_MS : CACHE_TTL_MS)) {
+		if ("error" in cached) throw cached.error;
+		return cached.results as Array<T>;
+	}
+
+	// Identical requests made at the same time share one call to the bank.
+	let pending = inFlight.get(key);
+	if (!pending) {
+		pending = fetchResults<unknown>(provider, path, psuIp, params)
+			.then(
+				(results) => {
+					cache.set(key, { at: Date.now(), results });
+					return results;
+				},
+				(error) => {
+					if (isLastingError(error)) cache.set(key, { at: Date.now(), error });
+					throw error;
+				}
+			)
+			.finally(() => inFlight.delete(key));
+		inFlight.set(key, pending);
+	}
+
+	try {
+		return (await pending) as Array<T>;
+	} catch (error) {
+		// Rate limited: show the last data we got rather than an error.
+		if (cached && "results" in cached && axios.isAxiosError(error) && error.response?.status === 429) {
+			console.warn(`${provider.name} rate limited ${path}; showing data from ${new Date(cached.at).toLocaleTimeString()}`);
+			return cached.results as Array<T>;
+		}
+		throw error;
+	}
+};
+
+export const getConnectionStatus = async (provider: BankProvider, options: FetchOptions = {}) => {
 	if (!isConnected(provider)) return { connected: false };
 	try {
-		const [metadata] = await dataGet<any>(provider, "/me", psuIp);
+		const [metadata] = await dataGet<any>(provider, "/me", options);
 		return {
 			connected: true,
 			consentExpiresAt: (metadata?.consent_expires_at as string) ?? null,
@@ -220,8 +295,8 @@ export const getConnectionStatus = async (provider: BankProvider, psuIp?: string
 	}
 };
 
-const firstBalance = async (provider: BankProvider, path: string, psuIp?: string) =>
-	(await dataGet<any>(provider, path, psuIp))[0] ?? {};
+const firstBalance = async (provider: BankProvider, path: string, options: FetchOptions) =>
+	(await dataGet<any>(provider, path, options))[0] ?? {};
 
 /**
  * Lists both bank accounts and credit cards for a provider, with balances.
@@ -230,12 +305,12 @@ const firstBalance = async (provider: BankProvider, path: string, psuIp?: string
  */
 export const getAccounts = async (
 	provider: BankProvider,
-	psuIp?: string
+	options: FetchOptions = {}
 ): Promise<AccountsResult> => {
 	const [accounts, cards, metadata] = await Promise.allSettled([
-		dataGet<any>(provider, "/accounts", psuIp),
-		dataGet<any>(provider, "/cards", psuIp),
-		dataGet<any>(provider, "/me", psuIp),
+		dataGet<any>(provider, "/accounts", options),
+		dataGet<any>(provider, "/cards", options),
+		dataGet<any>(provider, "/me", options),
 	]);
 
 	if (accounts.status === "rejected" && cards.status === "rejected") {
@@ -248,7 +323,7 @@ export const getAccounts = async (
 		const balance = await firstBalance(
 			provider,
 			`/accounts/${account.account_id}/balance`,
-			psuIp
+			options
 		);
 		return {
 			id: account.account_id,
@@ -268,7 +343,7 @@ export const getAccounts = async (
 			const balance = await firstBalance(
 				provider,
 				`/cards/${card.account_id}/balance`,
-				psuIp
+				options
 			);
 			return {
 				id: card.account_id,
@@ -299,13 +374,13 @@ export const getTransactions = async (
 	accountID: string,
 	from: string,
 	to: string,
-	psuIp?: string
+	options: FetchOptions = {}
 ): Promise<Array<TransactionSummary>> => {
 	const collection = kind === "card" ? "cards" : "accounts";
 	const results = await dataGet<any>(
 		provider,
 		`/${collection}/${encodeURIComponent(accountID)}/transactions`,
-		psuIp,
+		options,
 		{ from, to }
 	);
 

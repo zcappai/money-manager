@@ -27,8 +27,9 @@ export type FinanceData = {
 	loading: boolean;
 	error: string | null;
 	lastUpdated: Date | null;
-	refreshAll: () => void;
-	reloadBank: (provider: ProviderInfo) => void;
+	/** fresh: fetch new data from the banks rather than the server's cache. */
+	refreshAll: (fresh?: boolean) => void;
+	reloadBank: (provider: ProviderInfo, fresh?: boolean) => void;
 	connectBank: (providerKey: string) => void;
 	saveManualAccounts: (accounts: Array<ManualAccount>) => Promise<void>;
 };
@@ -49,7 +50,7 @@ export const useFinanceDataSource = (): FinanceData => {
 	// Set on each refresh; cleared once that refresh's snapshot is recorded.
 	const snapshotPending = useRef(false);
 
-	const reloadBank = useCallback((provider: ProviderInfo) => {
+	const reloadBank = useCallback((provider: ProviderInfo, fresh = false) => {
 		const update = (data: BankData) =>
 			setBankData((current) => ({ ...current, [provider.key]: data }));
 
@@ -58,7 +59,7 @@ export const useFinanceDataSource = (): FinanceData => {
 			return;
 		}
 		update({ status: "loading" });
-		FinanceStore.getAccounts(provider.key)
+		FinanceStore.getAccounts(provider.key, fresh)
 			.then(({ accounts, consentExpiresAt }) => update({ status: "loaded", accounts, consentExpiresAt }))
 			.catch((err: ApiError) =>
 				update(
@@ -69,7 +70,7 @@ export const useFinanceDataSource = (): FinanceData => {
 			);
 	}, []);
 
-	const refreshAll = useCallback(() => {
+	const refreshAll = useCallback((fresh = false) => {
 		setError(null);
 		setLastUpdated(new Date());
 		snapshotPending.current = true;
@@ -77,7 +78,7 @@ export const useFinanceDataSource = (): FinanceData => {
 		FinanceStore.getProviders()
 			.then((list) => {
 				setProviders(list);
-				list.forEach(reloadBank);
+				list.forEach((provider) => reloadBank(provider, fresh));
 			})
 			.catch((err) => setError(`Couldn't reach the server: ${errorMessage(err)}`));
 
@@ -100,7 +101,7 @@ export const useFinanceDataSource = (): FinanceData => {
 			.catch(() => setHistory([]));
 	}, [reloadBank]);
 
-	useEffect(refreshAll, [refreshAll]);
+	useEffect(() => refreshAll(), [refreshAll]);
 
 	const fx = fxState.status === "loaded" ? fxState.rates : null;
 

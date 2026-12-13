@@ -154,7 +154,7 @@ const Overview = () => {
 				title={greeting()}
 				subtitle="Here's where your money stands today."
 				actions={
-					<Button icon="refresh" onClick={refreshAll} loading={loading}>
+					<Button icon="refresh" onClick={() => refreshAll(true)} loading={loading}>
 						Refresh
 					</Button>
 				}

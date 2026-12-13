@@ -45,6 +45,11 @@ const requireProvider = (req: Request, res: Response) => {
 
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
+const fetchOptions = async (req: Request) => ({
+	psuIp: await resolvePsuIp(req.ip),
+	fresh: req.query.fresh === "1",
+});
+
 // Bank and card providers (via TrueLayer)
 app.get("/api/providers", (req, res) => {
 	res.json(
@@ -81,7 +86,7 @@ app.get(
 	"/api/truelayer/:provider/status",
 	route(async (req, res) => {
 		const provider = requireProvider(req, res);
-		if (provider) res.json(await getConnectionStatus(provider, await resolvePsuIp(req.ip)));
+		if (provider) res.json(await getConnectionStatus(provider, await fetchOptions(req)));
 	})
 );
 
@@ -89,7 +94,7 @@ app.get(
 	"/api/truelayer/:provider/accounts",
 	route(async (req, res) => {
 		const provider = requireProvider(req, res);
-		if (provider) res.json(await getAccounts(provider, await resolvePsuIp(req.ip)));
+		if (provider) res.json(await getAccounts(provider, await fetchOptions(req)));
 	})
 );
 
@@ -109,7 +114,7 @@ app.get(
 				req.params.accountID,
 				typeof req.query.from === "string" ? req.query.from : isoDate(defaultFrom),
 				typeof req.query.to === "string" ? req.query.to : isoDate(to),
-				await resolvePsuIp(req.ip)
+				await fetchOptions(req)
 			)
 		);
 	})

@@ -254,7 +254,7 @@ const BankProvider = () => {
 							<Button icon="link" onClick={() => connectBank(provider.key)}>
 								Reconnect
 							</Button>
-							<Button icon="refresh" onClick={() => reloadBank(provider)} loading={status === "loading"}>
+							<Button icon="refresh" onClick={() => reloadBank(provider, true)} loading={status === "loading"}>
 								Refresh
 							</Button>
 						</>

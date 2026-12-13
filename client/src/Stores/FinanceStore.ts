@@ -46,9 +46,10 @@ class FinanceStore {
 			jsonInit("POST", { code, state })
 		);
 
-	static getAccounts = (providerKey: string) =>
+	/** fresh asks the server to skip its cache (Refresh buttons only). */
+	static getAccounts = (providerKey: string, fresh = false) =>
 		request<{ accounts: Array<BankAccount>; consentExpiresAt: string | null }>(
-			`/api/truelayer/${encodeURIComponent(providerKey)}/accounts`
+			`/api/truelayer/${encodeURIComponent(providerKey)}/accounts${fresh ? "?fresh=1" : ""}`
 		);
 
 	static getTransactions = (

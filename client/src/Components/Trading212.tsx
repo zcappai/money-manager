@@ -138,7 +138,7 @@ const Trading212 = () => {
 				}
 				subtitle="Investments and cash held with Trading 212"
 				actions={
-					<Button icon="refresh" onClick={refreshAll} loading={trading212.status === "loading"}>
+					<Button icon="refresh" onClick={() => refreshAll(true)} loading={trading212.status === "loading"}>
 						Refresh
 					</Button>
 				}
