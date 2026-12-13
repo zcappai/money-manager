@@ -1,44 +1,31 @@
-import { IconSettings } from "@salesforce/design-system-react/";
 import React from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "./App.css";
-import BankAccounts from "./Components/BankAccounts";
+import BankProvider from "./Components/BankProvider";
 import Callback from "./Components/Callback";
-import logo from "./logo.svg";
+import Layout from "./Components/Layout";
+import Loans from "./Components/Loans";
+import Overview from "./Components/Overview";
+import Spending from "./Components/Spending";
+import Trading212 from "./Components/Trading212";
+import { PreferencesProvider } from "./Context/Preferences";
 
-type RouteType = {
-	path: string;
-	element: JSX.Element;
-};
-
-const App = () => {
-	const routes: Array<RouteType> = [
-		{
-			path: "/",
-			element: <BankAccounts />,
-		},
-		{
-			path: "/oauth/truelayer_callback",
-			element: <Callback />,
-		},
-	];
-
-	return (
-		<IconSettings iconPath="/icons">
-			<div className="App">
-				<header className="App-header">
-					<img src={logo} className="App-logo" alt="logo" />
-					<BrowserRouter>
-						<Routes>
-							{routes.map((x, i) => (
-								<Route key={i} path={x.path} element={x.element} />
-							))}
-						</Routes>
-					</BrowserRouter>
-				</header>
-			</div>
-		</IconSettings>
-	);
-};
+const App = () => (
+	<PreferencesProvider>
+		<BrowserRouter>
+			<Routes>
+				<Route path="/oauth/truelayer_callback" element={<Callback />} />
+				<Route element={<Layout />}>
+					<Route index element={<Overview />} />
+					<Route path="spending" element={<Spending />} />
+					<Route path="banks/:providerKey" element={<BankProvider />} />
+					<Route path="investments" element={<Trading212 />} />
+					<Route path="loans" element={<Loans />} />
+					<Route path="*" element={<Navigate to="/" replace />} />
+				</Route>
+			</Routes>
+		</BrowserRouter>
+	</PreferencesProvider>
+);
 
 export default App;

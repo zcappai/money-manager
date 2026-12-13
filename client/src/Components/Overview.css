@@ -1,0 +1,270 @@
+.overview-hero {
+	display: grid;
+	grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+	gap: 16px;
+}
+
+.networth {
+	padding: 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	position: relative;
+	overflow: hidden;
+}
+
+.networth::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto 0;
+	height: 3px;
+	background: linear-gradient(90deg, var(--c-cash), var(--c-invest), var(--c-cards), var(--c-loans));
+}
+
+.networth-label {
+	font-size: 13px;
+	font-weight: 550;
+	color: var(--text-muted);
+}
+
+.networth-value {
+	font-size: 40px;
+	font-weight: 700;
+	letter-spacing: -0.035em;
+	line-height: 1.15;
+	min-height: 46px;
+}
+
+.networth-note {
+	font-size: 12px;
+	color: var(--text-subtle);
+}
+
+.sheet {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	margin-top: auto;
+	padding-top: 20px;
+}
+
+.sheet-row {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.sheet-label {
+	display: flex;
+	justify-content: space-between;
+	font-size: 13px;
+	color: var(--text-muted);
+}
+
+.sheet-label .money {
+	color: var(--text);
+	font-weight: 600;
+}
+
+.sheet-bar {
+	display: flex;
+	gap: 2px;
+	height: 10px;
+	border-radius: 999px;
+	background: var(--surface-hover);
+	overflow: hidden;
+}
+
+.sheet-segment {
+	height: 100%;
+	transition: width 0.4s ease;
+}
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	font-size: 12.5px;
+	color: var(--text-muted);
+}
+
+.legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.legend-swatch {
+	width: 8px;
+	height: 8px;
+	border-radius: 3px;
+	flex-shrink: 0;
+}
+
+.overview-stats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+
+.overview-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+	gap: 16px;
+	align-items: start;
+}
+
+.account-group + .account-group {
+	border-top: 1px solid var(--border);
+}
+
+.account-group-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 12px 20px 6px;
+	font-size: 12px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--text-subtle);
+}
+
+.account-group-total {
+	margin-left: auto;
+	letter-spacing: 0;
+	text-transform: none;
+	font-size: 13px;
+	color: var(--text-muted);
+}
+
+.account-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 20px;
+	transition: background 0.12s;
+}
+
+.account-row:hover {
+	background: var(--surface-muted);
+}
+
+.account-row:last-child {
+	padding-bottom: 14px;
+}
+
+.account-row-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1;
+}
+
+.account-row-name {
+	font-weight: 550;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.account-row-detail {
+	font-size: 12.5px;
+	color: var(--text-subtle);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.account-row-value {
+	font-weight: 600;
+}
+
+.account-row-missing {
+	font-size: 13px;
+}
+
+.account-row-chevron {
+	color: var(--text-subtle);
+	flex-shrink: 0;
+}
+
+.connections {
+	list-style: none;
+	margin: 0;
+	padding: 6px 0;
+}
+
+.connection {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 9px 20px;
+	transition: background 0.12s;
+}
+
+.connection:hover {
+	background: var(--surface-muted);
+}
+
+.connection-text {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	font-weight: 500;
+}
+
+.connection-text span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.connection-text .text-subtle {
+	font-size: 12px;
+	font-weight: 400;
+}
+
+@media (max-width: 1100px) {
+	.overview-hero,
+	.overview-columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 520px) {
+	.overview-stats {
+		gap: 10px;
+	}
+	.overview-stats .stat {
+		padding: 14px;
+		gap: 8px;
+	}
+	.overview-stats .stat-value {
+		font-size: 18px;
+	}
+	.overview-stats .stat-icon {
+		display: none;
+	}
+	.networth-value {
+		font-size: 32px;
+	}
+	.account-row,
+	.connection,
+	.account-group-header {
+		padding-left: 16px;
+		padding-right: 16px;
+	}
+}
+
+.account-row-amounts {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+}
+
+.account-row-converted {
+	font-size: 12px;
+	color: var(--text-subtle);
+}

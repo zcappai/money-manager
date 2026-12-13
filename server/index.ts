@@ -1,179 +1,183 @@
-import axios, { AxiosError } from "axios";
-import express from "express";
-import fs from "fs";
-import os from "os";
+import axios from "axios";
+import express, { NextFunction, Request, Response } from "express";
+import {
+	readManualAccounts,
+	writeManualAccounts,
+} from "./manualAccounts";
+import { getFxRates } from "./fx";
+import { readHistory, recordSnapshot } from "./history";
+import { BANK_PROVIDERS, findBankProvider } from "./providers";
+import { resolvePsuIp } from "./psuIp";
+import { getPortfolios } from "./trading212";
+import {
+	consumeAuthState,
+	exchangeAuthCode,
+	getAccounts,
+	getAuthUrl,
+	getConnectionStatus,
+	getTransactions,
+	isConnected,
+	ReauthRequiredError,
+} from "./truelayer";
 
 require("dotenv").config();
 
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT) || 3001;
+// Only accept connections from this computer; there's no login, so binding to
+// all interfaces would expose your finances to everyone on the network.
+const HOST = process.env.HOST || "127.0.0.1";
 
 const app = express();
+app.use(express.json());
 
-const truelayerScopes = [
-	"info",
-	"accounts",
-	"balance",
-	"cards",
-	"transactions",
-	"direct_debits",
-	"standing_orders",
-	"offline_access",
-];
+type Handler = (req: Request, res: Response) => Promise<unknown>;
 
-enum GrantType {
-	AuthorizationCode = "authorization_code",
-	RefreshToken = "refresh_token",
-}
+/** Wraps async route handlers so errors reach the error middleware. */
+const route =
+	(handler: Handler) => (req: Request, res: Response, next: NextFunction) =>
+		handler(req, res).catch(next);
 
-// Truelayer endpoints
-app.get("/api/truelayer/get_auth_url", (req, res) => {
-	const { provider } = req.query;
-	const scopes = truelayerScopes.join("%20");
-	const providerURL = (provider as string).concat("%20uk-oauth-all");
-	let authURL = `${process.env.TRUELAYER_AUTH_URL}/?response_type=code&client_id=${process.env.TRUELAYER_CLIENT_ID}&scope=${scopes}&redirect_uri=${process.env.TRUELAYER_REDIRECT_URL}&providers=${providerURL}`;
-	res.json({ authURL: authURL });
-});
-
-app.get("/api/truelayer/exchange_auth_code", (req, res) => {
-	const { authCode } = req.query;
-
-	if (
-		process.env.TRUELAYER_CLIENT_ID &&
-		process.env.TRUELAYER_CLIENT_SECRET &&
-		process.env.TRUELAYER_REDIRECT_URL
-	) {
-		const formData = new URLSearchParams();
-		formData.set("grant_type", GrantType.AuthorizationCode);
-		formData.set("client_id", process.env.TRUELAYER_CLIENT_ID);
-		formData.set("client_secret", process.env.TRUELAYER_CLIENT_SECRET);
-		formData.set("redirect_uri", process.env.TRUELAYER_REDIRECT_URL);
-		formData.set("code", authCode as string);
-
-		axios
-			.post(
-				`${process.env.TRUELAYER_AUTH_URL}/connect/token`,
-				formData.toString()
-			)
-			.then((result) => res.json(result.data))
-			.catch(printError);
-	}
-});
-
-app.get("/api/truelayer/refresh_access_token", (req, res) => {
-	const { providerKey } = req.query;
-
-	const refreshToken = process.env[`${providerKey}_REFRESH_TOKEN`];
-	if (
-		process.env.TRUELAYER_CLIENT_ID &&
-		process.env.TRUELAYER_CLIENT_SECRET &&
-		refreshToken
-	) {
-		const formData = new URLSearchParams();
-		formData.set("grant_type", GrantType.RefreshToken);
-		formData.set("client_id", process.env.TRUELAYER_CLIENT_ID);
-		formData.set("client_secret", process.env.TRUELAYER_CLIENT_SECRET);
-		formData.set("refresh_token", refreshToken);
-
-		axios
-			.post(
-				`${process.env.TRUELAYER_AUTH_URL}/connect/token`,
-				formData.toString()
-			)
-			.then((result) => res.json(result.data))
-			.catch(printError);
-	}
-});
-
-app.get("/api/truelayer/connection_metadata", (req, res) => {
-	const { providerKey } = req.query;
-
-	const accessToken = process.env[`${providerKey}_ACCESS_TOKEN`];
-	axios
-		.get(`${process.env.TRUELAYER_API_URL}/data/v1/me`, {
-			headers: { Authorization: `Bearer ${accessToken}` },
-		})
-		.then((result) => res.json(result.data))
-		.catch(printError);
-});
-
-app.get("/api/truelayer/get_cards", (req, res) => {
-	const { providerKey } = req.query;
-
-	const accessToken = process.env[`${providerKey}_ACCESS_TOKEN`];
-	axios
-		.get(`${process.env.TRUELAYER_API_URL}/data/v1/cards`, {
-			headers: { Authorization: `Bearer ${accessToken}` },
-		})
-		.then((result) => res.json(result.data))
-		.catch(printError);
-});
-
-app.get("/api/truelayer/get_transactions", (req, res) => {
-	const { providerKey, accountID } = req.query;
-
-	const accessToken = process.env[`${providerKey}_ACCESS_TOKEN`];
-	const formData = new URLSearchParams();
-	formData.set("account_id", accountID as string);
-
-	const currentDate = new Date(Date.now());
-	const currentYear = currentDate.getFullYear();
-	const currentMonth = currentDate.getMonth() + 1;
-	const currentDay = currentDate.getDate();
-	var formattedDate = `${currentYear}-${currentMonth}-${currentDay}`;
-
-	axios
-		.get(
-			`${process.env.TRUELAYER_API_URL}/data/v1/cards/${accountID}/transactions?from=2021-09-01&to=${formattedDate}`,
-			{
-				headers: { Authorization: `Bearer ${accessToken}` },
-			}
-		)
-		.then((result) => res.json(result.data))
-		.catch(printError);
-});
-
-app.get("/api/truelayer/set_tokens", (req, res) => {
-	const { accessToken, refreshToken } = req.query;
-	setEnvValue("AMEX_ACCESS_TOKEN", accessToken as string);
-	setEnvValue("AMEX_REFRESH_TOKEN", refreshToken as string);
-	res.send();
-});
-
-app.listen(PORT, () => console.log(`Server listening on ${PORT}`));
-
-const printError = (error: AxiosError) => {
-	if (error.response) {
-		// The request was made and the server responded with a status code
-		// that falls out of the range of 2xx
-		console.log(error.response.data);
-		console.log(error.response.status);
-		console.log(error.response.headers);
-	} else if (error.request) {
-		// The request was made but no response was received
-		// `error.request` is an instance of XMLHttpRequest in the browser and an instance of
-		// http.ClientRequest in node.js
-		console.log(error.request);
-	} else {
-		// Something happened in setting up the request that triggered an Error
-		console.log("Error", error.message);
-	}
-	console.log(error.config);
+const requireProvider = (req: Request, res: Response) => {
+	const provider = findBankProvider(req.params.provider ?? req.query.provider);
+	if (!provider) res.status(404).json({ error: "Unknown provider" });
+	return provider;
 };
 
-const setEnvValue = (key: string, value: string) => {
-	// read file from hdd & split if from a linebreak to a array
-	const ENV_VARS = fs.readFileSync("./.env", "utf8").split(os.EOL);
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
-	const ENV = ENV_VARS.find((line) => line.match(new RegExp(key)));
+// Bank and card providers (via TrueLayer)
+app.get("/api/providers", (req, res) => {
+	res.json(
+		BANK_PROVIDERS.map(({ key, name }) => ({
+			key,
+			name,
+			hasToken: isConnected({ key, name, truelayerId: "" }),
+		}))
+	);
+});
 
-	if (ENV) {
-		// find the env we want based on the key
-		const target = ENV_VARS.indexOf(ENV);
+app.get("/api/truelayer/auth_url", (req, res) => {
+	const provider = requireProvider(req, res);
+	if (provider) res.json({ authURL: getAuthUrl(provider) });
+});
 
-		// replace the key/value with the new value
-		ENV_VARS.splice(target, 1, `${key}=${value}`);
+app.post(
+	"/api/truelayer/callback",
+	route(async (req, res) => {
+		const { code, state } = req.body ?? {};
+		const provider = findBankProvider(consumeAuthState(state));
+		if (!provider || typeof code !== "string") {
+			res.status(400).json({
+				error: "This sign-in link has expired or was already used. Please try connecting again.",
+			});
+			return;
+		}
+		await exchangeAuthCode(provider, code);
+		res.json({ provider: provider.key });
+	})
+);
 
-		// write everything back to the file system
-		fs.writeFileSync("./.env", ENV_VARS.join(os.EOL));
+app.get(
+	"/api/truelayer/:provider/status",
+	route(async (req, res) => {
+		const provider = requireProvider(req, res);
+		if (provider) res.json(await getConnectionStatus(provider, await resolvePsuIp(req.ip)));
+	})
+);
+
+app.get(
+	"/api/truelayer/:provider/accounts",
+	route(async (req, res) => {
+		const provider = requireProvider(req, res);
+		if (provider) res.json(await getAccounts(provider, await resolvePsuIp(req.ip)));
+	})
+);
+
+app.get(
+	"/api/truelayer/:provider/:kind/:accountID/transactions",
+	route(async (req, res) => {
+		const provider = requireProvider(req, res);
+		if (!provider) return;
+		const kind = req.params.kind === "card" ? "card" : "account";
+		const to = new Date();
+		const defaultFrom = new Date(to);
+		defaultFrom.setDate(defaultFrom.getDate() - 90);
+		res.json(
+			await getTransactions(
+				provider,
+				kind,
+				req.params.accountID,
+				typeof req.query.from === "string" ? req.query.from : isoDate(defaultFrom),
+				typeof req.query.to === "string" ? req.query.to : isoDate(to),
+				await resolvePsuIp(req.ip)
+			)
+		);
+	})
+);
+
+// Trading 212
+app.get(
+	"/api/trading212",
+	route(async (req, res) => {
+		res.json(await getPortfolios());
+	})
+);
+
+// Mortgages and loans (entered manually)
+app.get("/api/manual-accounts", (req, res) => {
+	res.json(readManualAccounts());
+});
+
+app.put("/api/manual-accounts", (req, res) => {
+	try {
+		res.json(writeManualAccounts(req.body));
+	} catch (error) {
+		res.status(400).json({ error: (error as Error).message });
 	}
-};
+});
+
+// Exchange rates for converting non-GBP balances
+app.get(
+	"/api/fx",
+	route(async (req, res) => {
+		res.json(await getFxRates());
+	})
+);
+
+// Daily net worth snapshots
+app.get("/api/history", (req, res) => {
+	res.json(readHistory());
+});
+
+app.post("/api/history", (req, res) => {
+	try {
+		res.json(recordSnapshot(req.body));
+	} catch (error) {
+		res.status(400).json({ error: (error as Error).message });
+	}
+});
+
+app.use((error: unknown, req: Request, res: Response, next: NextFunction) => {
+	if (error instanceof ReauthRequiredError) {
+		res.status(401).json({ error: error.message, reauthRequired: true });
+		return;
+	}
+	if (axios.isAxiosError(error)) {
+		console.error(
+			`${error.config?.method?.toUpperCase()} ${error.config?.url} failed:`,
+			error.response?.status,
+			error.response?.data ?? error.message
+		);
+		res.status(502).json({
+			error:
+				error.response?.data?.error_description ??
+				error.response?.data?.error ??
+				error.message,
+		});
+		return;
+	}
+	console.error(error);
+	res.status(500).json({ error: (error as Error)?.message ?? "Unknown error" });
+});
+
+app.listen(PORT, HOST, () => console.log(`Server listening on http://${HOST}:${PORT}`));

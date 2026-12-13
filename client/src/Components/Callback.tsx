@@ -1,31 +1,58 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import BankAccountStore from "../Stores/BankAccountStore";
+import FinanceStore from "../Stores/FinanceStore";
+import { Button, EmptyState, Spinner } from "./UI";
 
 const Callback = () => {
 	const codeFetched = useRef<boolean>(false);
 	const navigate = useNavigate();
 	const location = useLocation();
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
-		try {
-			if (
-				location.pathname.includes("truelayer_callback") &&
-				!codeFetched.current
-			) {
-				codeFetched.current = true;
-				const params = new URLSearchParams(location.search);
-				const code = params.get("code");
-				if (code) {
-					BankAccountStore.exchangeAuthCode(code, () => navigate("/"));
-				}
-			} else return;
-		} catch (err) {
-			console.error(err);
-			navigate("/");
+		// StrictMode runs effects twice; an auth code can only be exchanged once.
+		if (codeFetched.current) return;
+		codeFetched.current = true;
+
+		const params = new URLSearchParams(location.search);
+		const code = params.get("code");
+		const state = params.get("state");
+
+		if (params.get("error") || !code || !state) {
+			setError(params.get("error") ?? "Missing authorisation code");
+			return;
 		}
-	}, [location.pathname, location.search, navigate]);
-	return <></>;
+
+		FinanceStore.exchangeAuthCode(code, state)
+			.then(({ provider }) => navigate(`/banks/${provider}`, { replace: true }))
+			.catch((err) => setError(err.message));
+	}, [location.search, navigate]);
+
+	return (
+		<div className="callback">
+			<div className="card callback-card">
+				{error ? (
+					<EmptyState
+						icon="alert"
+						title="Couldn't connect your account"
+						action={
+							<Button variant="primary" onClick={() => navigate("/")}>
+								Back to Money Manager
+							</Button>
+						}
+					>
+						{error}
+					</EmptyState>
+				) : (
+					<div className="callback-loading">
+						<Spinner size={28} />
+						<h3>Connecting your account…</h3>
+						<p className="text-muted">This only takes a moment.</p>
+					</div>
+				)}
+			</div>
+		</div>
+	);
 };
 
 export default Callback;

@@ -3,6 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"dependencies": {
+		"@fontsource-variable/inter": "^5.1.0",
 		"@salesforce-ux/design-system": "^2.21.3",
 		"@salesforce/design-system-react": "^0.10.55",
 		"@testing-library/jest-dom": "^5.16.5",
@@ -26,7 +27,7 @@
 		"test": "react-app-rewired test",
 		"eject": "react-scripts eject"
 	},
-	"proxy": "http://localhost:3001",
+	"proxy": "http://127.0.0.1:3001",
 	"eslintConfig": {
 		"extends": [
 			"react-app",
