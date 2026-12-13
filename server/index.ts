@@ -8,6 +8,7 @@ import { getFxRates } from "./fx";
 import { readHistory, recordSnapshot } from "./history";
 import { BANK_PROVIDERS, findBankProvider } from "./providers";
 import { resolvePsuIp } from "./psuIp";
+import { readSavingsAccounts, writeSavingsAccounts } from "./savingsAccounts";
 import { getPortfolios } from "./trading212";
 import {
 	consumeAuthState,
@@ -136,6 +137,19 @@ app.get("/api/manual-accounts", (req, res) => {
 app.put("/api/manual-accounts", (req, res) => {
 	try {
 		res.json(writeManualAccounts(req.body));
+	} catch (error) {
+		res.status(400).json({ error: (error as Error).message });
+	}
+});
+
+// Savings accounts entered by hand (stored in data/savings-accounts.json)
+app.get("/api/savings-accounts", (req, res) => {
+	res.json(readSavingsAccounts());
+});
+
+app.put("/api/savings-accounts", (req, res) => {
+	try {
+		res.json(writeSavingsAccounts(req.body));
 	} catch (error) {
 		res.status(400).json({ error: (error as Error).message });
 	}

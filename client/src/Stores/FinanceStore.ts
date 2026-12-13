@@ -3,6 +3,7 @@ import {
 	FxRates,
 	HistoryPoint,
 	ManualAccount,
+	SavingsAccount,
 	PortfolioResult,
 	ProviderInfo,
 	Transaction,
@@ -80,6 +81,15 @@ class FinanceStore {
 	static saveManualAccounts = (accounts: Array<ManualAccount>) =>
 		request<Array<ManualAccount>>(
 			"/api/manual-accounts",
+			jsonInit("PUT", accounts)
+		);
+
+	static getSavingsAccounts = () =>
+		request<Array<SavingsAccount>>("/api/savings-accounts");
+
+	static saveSavingsAccounts = (accounts: Array<SavingsAccount>) =>
+		request<Array<SavingsAccount>>(
+			"/api/savings-accounts",
 			jsonInit("PUT", accounts)
 		);
 }

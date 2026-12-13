@@ -3,6 +3,7 @@ import {
 	FxRates,
 	ManualAccount,
 	ProviderInfo,
+	SavingsAccount,
 	Trading212Data,
 } from "../Types/FinanceTypes";
 import { toGBP } from "./CurrencyHelper";
@@ -59,6 +60,7 @@ export const buildSummary = (
 	bankData: Record<string, BankData>,
 	trading212: Trading212Data,
 	manualAccounts: Array<ManualAccount>,
+	savingsAccounts: Array<SavingsAccount>,
 	fx: FxRates | null
 ): Summary => {
 	const rows: Array<Omit<SummaryRow, "gbpValue">> = [];
@@ -97,6 +99,19 @@ export const buildSummary = (
 			});
 		});
 	}
+
+	savingsAccounts.forEach((account) => {
+		rows.push({
+			id: `savings-${account.id}`,
+			institution: account.provider || "Savings",
+			name: account.name,
+			detail: `${account.provider || "Savings"} · Savings`,
+			group: "cash",
+			value: account.balance,
+			currency: "GBP",
+			href: "/savings",
+		});
+	});
 
 	manualAccounts.forEach((account) => {
 		const estimate = estimateBalance(account);

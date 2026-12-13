@@ -94,7 +94,7 @@ const CONNECTION_BADGES: Record<
 };
 
 const Overview = () => {
-	const { providers, bankData, trading212, manualAccounts, summary, loading, fx, fxFailed, history, refreshAll } =
+	const { providers, bankData, trading212, manualAccounts, savingsAccounts, summary, loading, fx, fxFailed, history, refreshAll } =
 		useFinanceData();
 
 	const connections: Array<Connection> = [
@@ -135,6 +135,15 @@ const Overview = () => {
 					? "connected"
 					: "disconnected",
 		},
+		...(savingsAccounts ?? []).map(
+			(account): Connection => ({
+				key: `savings-${account.id}`,
+				name: account.provider || account.name,
+				href: "/savings",
+				status: account.balance === null ? "setup" : "manual",
+				detail: account.name,
+			})
+		),
 		...(manualAccounts ?? []).map(
 			(account): Connection => ({
 				key: account.id,

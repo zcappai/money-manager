@@ -7,6 +7,7 @@ import {
 	FxRates,
 	HistoryPoint,
 	ManualAccount,
+	SavingsAccount,
 	ProviderInfo,
 	Trading212Data,
 } from "../Types/FinanceTypes";
@@ -18,6 +19,7 @@ export type FinanceData = {
 	bankData: Record<string, BankData>;
 	trading212: Trading212Data;
 	manualAccounts: Array<ManualAccount> | null;
+	savingsAccounts: Array<SavingsAccount> | null;
 	fx: FxRates | null;
 	fxFailed: boolean;
 	history: Array<HistoryPoint> | null;
@@ -32,6 +34,7 @@ export type FinanceData = {
 	reloadBank: (provider: ProviderInfo, fresh?: boolean) => void;
 	connectBank: (providerKey: string) => void;
 	saveManualAccounts: (accounts: Array<ManualAccount>) => Promise<void>;
+	saveSavingsAccounts: (accounts: Array<SavingsAccount>) => Promise<void>;
 };
 
 const errorMessage = (error: unknown) =>
@@ -43,6 +46,7 @@ export const useFinanceDataSource = (): FinanceData => {
 	const [bankData, setBankData] = useState<Record<string, BankData>>({});
 	const [trading212, setTrading212] = useState<Trading212Data>({ status: "loading" });
 	const [manualAccounts, setManualAccounts] = useState<Array<ManualAccount> | null>(null);
+	const [savingsAccounts, setSavingsAccounts] = useState<Array<SavingsAccount> | null>(null);
 	const [fxState, setFxState] = useState<FxState>({ status: "loading" });
 	const [history, setHistory] = useState<Array<HistoryPoint> | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -91,6 +95,10 @@ export const useFinanceDataSource = (): FinanceData => {
 			.then(setManualAccounts)
 			.catch((err) => setError(`Couldn't load loans: ${errorMessage(err)}`));
 
+		FinanceStore.getSavingsAccounts()
+			.then(setSavingsAccounts)
+			.catch((err) => setError(`Couldn't load savings: ${errorMessage(err)}`));
+
 		setFxState({ status: "loading" });
 		FinanceStore.getFxRates()
 			.then((rates) => setFxState({ status: "loaded", rates }))
@@ -106,14 +114,15 @@ export const useFinanceDataSource = (): FinanceData => {
 	const fx = fxState.status === "loaded" ? fxState.rates : null;
 
 	const summary = useMemo(
-		() => buildSummary(providers ?? [], bankData, trading212, manualAccounts ?? [], fx),
-		[providers, bankData, trading212, manualAccounts, fx]
+		() => buildSummary(providers ?? [], bankData, trading212, manualAccounts ?? [], savingsAccounts ?? [], fx),
+		[providers, bankData, trading212, manualAccounts, savingsAccounts, fx]
 	);
 
 	const bankStates = Object.values(bankData);
 	const loading =
 		!providers ||
 		!manualAccounts ||
+		!savingsAccounts ||
 		trading212.status === "loading" ||
 		fxState.status === "loading" ||
 		bankStates.length < providers.length ||
@@ -152,11 +161,16 @@ export const useFinanceDataSource = (): FinanceData => {
 		setManualAccounts(await FinanceStore.saveManualAccounts(accounts));
 	}, []);
 
+	const saveSavingsAccounts = useCallback(async (accounts: Array<SavingsAccount>) => {
+		setSavingsAccounts(await FinanceStore.saveSavingsAccounts(accounts));
+	}, []);
+
 	return {
 		providers,
 		bankData,
 		trading212,
 		manualAccounts,
+		savingsAccounts,
 		fx,
 		fxFailed: fxState.status === "error",
 		history,
@@ -168,6 +182,7 @@ export const useFinanceDataSource = (): FinanceData => {
 		reloadBank,
 		connectBank,
 		saveManualAccounts,
+		saveSavingsAccounts,
 	};
 };
 

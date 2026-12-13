@@ -6,6 +6,7 @@ import Callback from "./Components/Callback";
 import Layout from "./Components/Layout";
 import Loans from "./Components/Loans";
 import Overview from "./Components/Overview";
+import Savings from "./Components/Savings";
 import Spending from "./Components/Spending";
 import Trading212 from "./Components/Trading212";
 import { PreferencesProvider } from "./Context/Preferences";
@@ -21,6 +22,7 @@ const App = () => (
 					<Route path="banks/:providerKey" element={<BankProvider />} />
 					<Route path="investments" element={<Trading212 />} />
 					<Route path="loans" element={<Loans />} />
+					<Route path="savings" element={<Savings />} />
 					<Route path="*" element={<Navigate to="/" replace />} />
 				</Route>
 			</Routes>

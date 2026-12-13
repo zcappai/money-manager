@@ -85,6 +85,18 @@ export type ManualAccount = {
 	notes: string;
 };
 
+/** A savings account entered by hand, e.g. a Cash ISA with no API. */
+export type SavingsAccount = {
+	id: string;
+	name: string;
+	provider: string;
+	balance: number | null;
+	balanceDate: string | null;
+	/** AER as a percentage, shown for reference only. */
+	interestRate: number | null;
+	notes: string;
+};
+
 export type FxRates = {
 	base: "GBP";
 	date: string;

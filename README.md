@@ -5,6 +5,7 @@ Supported:
 * **Banks and cards (via TrueLayer):** Monzo, American Express, HSBC, Revolut, Starling
 * **Investments (via the Trading 212 API):** Trading 212 Invest and Stocks ISA
 * **Mortgages and loans (entered manually):** Halifax mortgage, Novuna Personal Finance, V12 Finance, plus any others you add. These aren't available through UK Open Banking, so you enter the balance from a statement and the app estimates today's balance and payoff date from your rate and monthly payment. They're saved in `data/manual-accounts.json`, which is git-ignored.
+* **Savings (entered manually):** accounts that can't be connected automatically, such as a Trading 212 Cash ISA (the Trading 212 API only covers Invest and Stocks & Shares ISA accounts). You enter the balance yourself and it counts as cash. They're saved in `data/savings-accounts.json`, which is git-ignored.
 
 Instructions:
 1. Clone the repository.

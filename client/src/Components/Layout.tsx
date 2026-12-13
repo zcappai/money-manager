@@ -50,6 +50,11 @@ const Layout = () => {
 						</NavLink>
 					))}
 
+					<NavLink to="/savings" className={navClass}>
+						<Icon name="wallet" />
+						<span>Savings</span>
+					</NavLink>
+
 					<div className="nav-section">Investing</div>
 					<NavLink to="/investments" className={navClass}>
 						<Icon name="trending" />
