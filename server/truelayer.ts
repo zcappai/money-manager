@@ -76,7 +76,22 @@ export const consumeAuthState = (state: unknown) => {
 	return entry && entry.expires > Date.now() ? entry.providerKey : null;
 };
 
+const REQUIRED_AUTH_SETTINGS = [
+	"TRUELAYER_AUTH_URL",
+	"TRUELAYER_CLIENT_ID",
+	"TRUELAYER_CLIENT_SECRET",
+	"TRUELAYER_REDIRECT_URL",
+];
+
 export const getAuthUrl = (provider: BankProvider) => {
+	// Without these the link would point back into the app instead of TrueLayer.
+	const missing = REQUIRED_AUTH_SETTINGS.filter((key) => !process.env[key]?.trim());
+	if (missing.length) {
+		throw new Error(
+			`Can't connect to TrueLayer: set ${missing.join(", ")} in the .env file next to package.json, then restart Money Manager.`
+		);
+	}
+
 	const now = Date.now();
 	pendingStates.forEach((entry, key) => entry.expires <= now && pendingStates.delete(key));
 	const state = crypto.randomBytes(24).toString("hex");
