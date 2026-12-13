@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useFinanceData } from "../Context/FinanceData";
 import { consentDaysLeft, CONSENT_WARNING_DAYS, describeConsent } from "../Helpers/ConsentHelper";
 import { estimateBalance } from "../Helpers/LoanHelper";

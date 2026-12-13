@@ -10,7 +10,7 @@ Instructions:
 1. Clone the repository.
 2. Rename the .env_template file in the root of the repository to .env and fill in the TrueLayer variables.
 3. For Trading 212: in the app go to Settings > API and create a key with the "Account data" and "Portfolio" permissions. Put the key and secret in `TRADING212_INVEST_API_KEY` / `TRADING212_INVEST_API_SECRET` (and/or the `ISA` equivalents).
-4. Run "npm install" in both the root and client folders.
+4. Install Node.js 22 or newer, then run "npm install" in both the root and client folders.
 5. Open a terminal in the client folder and run "npm start".
 6. Open a terminal in the root folder and run "npm start".
    Or, to start both from anywhere with one command, link the launcher onto your PATH once (run from the repo folder): `ln -s "$PWD/scripts/money-manager" ~/.local/bin/money-manager`. Then run `money-manager` from any terminal; Ctrl+C stops both.

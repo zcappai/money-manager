@@ -1,5 +1,5 @@
 import React from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet } from "react-router";
 import { useFinanceDataSource } from "../Context/FinanceData";
 import { isConsentExpiring } from "../Helpers/ConsentHelper";
 import { usePreferences } from "../Context/Preferences";

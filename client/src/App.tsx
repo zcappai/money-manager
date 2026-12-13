@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import "./App.css";
 import BankProvider from "./Components/BankProvider";
 import Callback from "./Components/Callback";

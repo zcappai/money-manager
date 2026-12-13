@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router";
 import { useFinanceData } from "../Context/FinanceData";
 import { consentDaysLeft, CONSENT_WARNING_DAYS } from "../Helpers/ConsentHelper";
 import { toGBP } from "../Helpers/CurrencyHelper";
