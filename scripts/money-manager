@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Starts Money Manager (server + client) from anywhere.
+# Link it onto your PATH once, from the repo folder:
+#   ln -s "$PWD/scripts/money-manager" ~/.local/bin/money-manager
+# Press Ctrl+C to stop both.
+set -e
+cd "$(dirname "$(readlink -f "$0")")/.."
+trap 'kill 0' EXIT
+npm start &
+npm --prefix client start

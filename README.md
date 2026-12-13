@@ -13,6 +13,7 @@ Instructions:
 4. Run "npm install" in both the root and client folders.
 5. Open a terminal in the client folder and run "npm start".
 6. Open a terminal in the root folder and run "npm start".
+   Or, to start both from anywhere with one command, link the launcher onto your PATH once (run from the repo folder): `ln -s "$PWD/scripts/money-manager" ~/.local/bin/money-manager`. Then run `money-manager` from any terminal; Ctrl+C stops both.
 7. Use the "Connect" button on each bank's tab to authorise it through TrueLayer. Tokens are saved to .env and refreshed automatically.
 
 Features:
